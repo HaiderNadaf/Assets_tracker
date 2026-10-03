@@ -131,6 +131,17 @@ export const PO_UNITS = [
   "Days",
 ];
 
+/**
+ * Who normally certifies a payment advice. Seeded into the form so the same
+ * three names aren't retyped every time; every one stays editable per advice.
+ */
+export const PAYMENT_ADVICE_SIGNATORIES = {
+  /** Left blank: whoever prepares the advice types their own name each time. */
+  preparedBy: "",
+  checkedBy: "Dileep",
+  approvedBy: "Bharath Dayaynanda",
+};
+
 /* ------------------------------------------------------------------ */
 /* Vendors                                                             */
 /* ------------------------------------------------------------------ */

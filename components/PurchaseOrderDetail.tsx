@@ -14,6 +14,8 @@ import {
   Mail,
   Paperclip,
   Pencil,
+  Plus,
+  ReceiptIndianRupee,
   ScrollText,
   Trash2,
   TriangleAlert,
@@ -22,18 +24,29 @@ import {
 
 import Modal from "./Modal";
 import FilePreviewModal, { type Preview } from "./FilePreview";
+import PaymentAdviceForm from "./PaymentAdviceForm";
 import { Badge, Button, Card, EmptyState, SectionCard, Select, Spinner } from "./ui";
 import { ENTITY_STYLES, PO_STATUS_STYLES, fileSize, money, shortDate } from "@/lib/format";
 import {
+  addPaymentAdvice as addPaymentAdviceApi,
   apiError,
+  deletePaymentAdvice as deletePaymentAdviceApi,
   deletePurchaseOrder as deleteApi,
   downloadFile,
   emailPurchaseOrder,
   fetchPurchaseOrder,
+  paymentAdvicePdfUrl,
   poPdfUrl,
   setPurchaseOrderStatus,
+  updatePaymentAdvice as updatePaymentAdviceApi,
+  type PaymentAdviceInput,
 } from "@/lib/api";
-import { PO_STATUSES, type PoStatus, type PurchaseOrder } from "@/lib/types";
+import {
+  PO_STATUSES,
+  type PaymentAdvice,
+  type PoStatus,
+  type PurchaseOrder,
+} from "@/lib/types";
 
 /** Shown in the send-email confirmation only — the server decides the real sender. */
 const SENDER_BY_ENTITY: Record<string, string> = {
@@ -55,6 +68,66 @@ export default function PurchaseOrderDetail({ id }: { id: string }) {
   const [deleting, setDeleting] = useState(false);
   const [confirmEmail, setConfirmEmail] = useState(false);
   const [emailing, setEmailing] = useState(false);
+
+  /**
+   * Payment advices. `adviceEditor` is the one being written: a PaymentAdvice
+   * when editing an existing advice, "new" when raising one, null when the
+   * dialog is closed.
+   */
+  const [adviceEditor, setAdviceEditor] = useState<PaymentAdvice | "new" | null>(null);
+  const [savingAdvice, setSavingAdvice] = useState(false);
+  const [pendingAdviceDelete, setPendingAdviceDelete] = useState<PaymentAdvice | null>(null);
+  const [deletingAdvice, setDeletingAdvice] = useState(false);
+  const [printingAdvice, setPrintingAdvice] = useState<string | null>(null);
+
+  async function saveAdvice(payload: PaymentAdviceInput) {
+    if (!order) return;
+    setSavingAdvice(true);
+    try {
+      const updated =
+        adviceEditor && adviceEditor !== "new"
+          ? await updatePaymentAdviceApi(order._id, adviceEditor._id, payload)
+          : await addPaymentAdviceApi(order._id, payload);
+      setOrder(updated);
+      setAdviceEditor(null);
+      toast.success(adviceEditor === "new" ? "Payment advice added" : "Payment advice updated");
+    } catch (err) {
+      toast.error(apiError(err, "Could not save the payment advice"));
+    } finally {
+      setSavingAdvice(false);
+    }
+  }
+
+  async function confirmDeleteAdvice() {
+    if (!order || !pendingAdviceDelete) return;
+    setDeletingAdvice(true);
+    try {
+      setOrder(await deletePaymentAdviceApi(order._id, pendingAdviceDelete._id));
+      setPendingAdviceDelete(null);
+      toast.success("Payment advice deleted");
+    } catch (err) {
+      toast.error(apiError(err, "Could not delete the payment advice"));
+    } finally {
+      setDeletingAdvice(false);
+    }
+  }
+
+  async function downloadAdvice(advice: PaymentAdvice) {
+    if (!order || printingAdvice) return;
+    setPrintingAdvice(advice._id);
+    const toastId = toast.loading("Building payment advice…");
+    try {
+      await downloadFile(
+        paymentAdvicePdfUrl(order._id, advice._id),
+        `Payment-Advice-${order.poNumber}-${advice.invoiceNumber || "advice"}.pdf`
+      );
+      toast.success("Payment advice downloaded", { id: toastId });
+    } catch (err) {
+      toast.error((err as Error).message, { id: toastId });
+    } finally {
+      setPrintingAdvice(null);
+    }
+  }
 
   useEffect(() => {
     let cancelled = false;
@@ -447,6 +520,132 @@ export default function PurchaseOrderDetail({ id }: { id: string }) {
           )}
         </SectionCard>
       )}
+
+      {/* ---------------- Payment advices ---------------- */}
+      <SectionCard
+        title="Payment advices"
+        icon={<ReceiptIndianRupee size={16} />}
+        description="Raise one per invoice billed against this order"
+        action={
+          <Button variant="secondary" onClick={() => setAdviceEditor("new")}>
+            <Plus size={15} />
+            Add
+          </Button>
+        }
+      >
+        {order.paymentAdvices.length === 0 ? (
+          <p className="text-sm text-zinc-500">
+            None yet. Add one to prepare a payment advice summary for signature.
+          </p>
+        ) : (
+          <div className="flex flex-col gap-2">
+            {order.paymentAdvices.map((advice) => (
+              <div
+                key={advice._id}
+                className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-zinc-200 px-3 py-2.5"
+              >
+                <div className="min-w-0">
+                  <p className="text-sm font-medium text-zinc-800">
+                    {advice.invoiceNumber ? `Invoice ${advice.invoiceNumber}` : "Payment advice"}
+                    {advice.invoiceDate && (
+                      <span className="ml-2 text-xs font-normal text-zinc-500">
+                        {shortDate(advice.invoiceDate)}
+                      </span>
+                    )}
+                  </p>
+                  <p className="text-xs text-zinc-500">
+                    Payable{" "}
+                    <span className="font-semibold text-zinc-700">
+                      {money(advice.totals.balancePayable)}
+                    </span>
+                    {advice.totals.totalDeductions > 0 && (
+                      <> · after {money(advice.totals.totalDeductions)} deductions</>
+                    )}
+                  </p>
+                </div>
+
+                <div className="flex items-center gap-1">
+                  <button
+                    type="button"
+                    onClick={() => void downloadAdvice(advice)}
+                    disabled={printingAdvice === advice._id}
+                    title="Download payment advice"
+                    className="rounded-md p-1.5 text-zinc-500 hover:bg-brand-100 hover:text-brand-700 disabled:opacity-40"
+                  >
+                    {printingAdvice === advice._id ? <Spinner /> : <FileText size={16} />}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setAdviceEditor(advice)}
+                    title="Edit"
+                    className="rounded-md p-1.5 text-zinc-500 hover:bg-brand-100 hover:text-brand-700"
+                  >
+                    <Pencil size={16} />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setPendingAdviceDelete(advice)}
+                    title="Delete"
+                    className="rounded-md p-1.5 text-zinc-400 hover:bg-rose-50 hover:text-rose-600"
+                  >
+                    <Trash2 size={16} />
+                  </button>
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+      </SectionCard>
+
+      <Modal
+        open={!!adviceEditor}
+        title={adviceEditor === "new" ? "New payment advice" : "Edit payment advice"}
+        onClose={() => setAdviceEditor(null)}
+        width="max-w-6xl"
+      >
+        {adviceEditor && (
+          <PaymentAdviceForm
+            po={order}
+            advice={adviceEditor === "new" ? undefined : adviceEditor}
+            saving={savingAdvice}
+            onCancel={() => setAdviceEditor(null)}
+            onSave={(payload) => void saveAdvice(payload)}
+          />
+        )}
+      </Modal>
+
+      <Modal
+        open={!!pendingAdviceDelete}
+        title="Delete payment advice"
+        onClose={() => setPendingAdviceDelete(null)}
+        footer={
+          <>
+            <Button
+              variant="secondary"
+              onClick={() => setPendingAdviceDelete(null)}
+              disabled={deletingAdvice}
+            >
+              Cancel
+            </Button>
+            <Button
+              variant="danger"
+              onClick={() => void confirmDeleteAdvice()}
+              disabled={deletingAdvice}
+            >
+              {deletingAdvice ? <Spinner /> : <Trash2 size={15} />}
+              {deletingAdvice ? "Deleting…" : "Delete"}
+            </Button>
+          </>
+        }
+      >
+        <p className="text-sm text-zinc-600">
+          This removes the payment advice
+          {pendingAdviceDelete?.invoiceNumber
+            ? ` for invoice ${pendingAdviceDelete.invoiceNumber}`
+            : ""}
+          . The purchase order itself is not affected.
+        </p>
+      </Modal>
 
       <FilePreviewModal preview={preview} onClose={() => setPreview(null)} />
 

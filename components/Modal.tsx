@@ -48,11 +48,14 @@ export default function Modal({
         aria-modal="true"
         aria-label={title}
         className={clsx(
-          "animate-fade-in w-full rounded-xl bg-white shadow-xl",
+          // Capped to the viewport with the body scrolling inside, so a long
+          // form keeps its title and actions in view instead of scrolling the
+          // whole dialog off the screen. Short dialogs never reach the cap.
+          "animate-fade-in flex max-h-[calc(100vh-2rem)] w-full flex-col rounded-xl bg-white shadow-xl",
           width
         )}
       >
-        <div className="flex items-center justify-between border-b border-zinc-200 px-5 py-3">
+        <div className="flex shrink-0 items-center justify-between border-b border-zinc-200 px-5 py-3">
           <h2 className="text-sm font-semibold text-zinc-800">{title}</h2>
           <button
             type="button"
@@ -63,9 +66,9 @@ export default function Modal({
             <X size={17} />
           </button>
         </div>
-        <div className="px-5 py-4">{children}</div>
+        <div className="min-h-0 flex-1 overflow-y-auto px-5 py-4">{children}</div>
         {footer && (
-          <div className="flex items-center justify-end gap-2 border-t border-zinc-200 bg-zinc-50 px-5 py-3">
+          <div className="flex shrink-0 items-center justify-end gap-2 border-t border-zinc-200 bg-zinc-50 px-5 py-3">
             {footer}
           </div>
         )}

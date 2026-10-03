@@ -267,6 +267,8 @@ export interface PurchaseOrder {
   terms: string[];
   notes: string;
   attachments: StoredFile[];
+  /** Payment advices raised against this order, oldest first. */
+  paymentAdvices: PaymentAdvice[];
 
   createdAt: string;
   updatedAt: string;
@@ -359,6 +361,71 @@ export interface Vendor {
   notes: string;
   createdAt: string;
   updatedAt: string;
+}
+
+/* ------------------------------------------------------------------ */
+/* Payment advices                                                     */
+/* ------------------------------------------------------------------ */
+
+export interface PaymentAdviceTotals {
+  totalInvoiceValue: number;
+  totalBillValue: number;
+  totalDeductions: number;
+  balancePayable: number;
+}
+
+/**
+ * One payment advice raised against a purchase order. An order can carry
+ * several - one per invoice when a vendor bills in stages, which is what the
+ * previous/present supply figures are for.
+ */
+export interface PaymentAdvice {
+  _id: string;
+
+  supplierName: string;
+  supplierAddress: string;
+  supplierGstNumber: string;
+  supplierPan: string;
+
+  projectName: string;
+  projectAddress: string;
+  projectGstNumber: string;
+  projectPan: string;
+
+  creditPeriod: string;
+  natureOfSupply: string;
+  paymentTerms: string;
+
+  invoiceNumber: string;
+  invoiceDate: string | null;
+  invoiceReceivedDate: string | null;
+  paymentDueDate: string | null;
+
+  originalPoValue: number;
+  amendedPoValue: number;
+  finalPoValue: number;
+
+  previousBillDate: string | null;
+  previousValueOfSupply: number;
+  presentBillDate: string | null;
+  presentValueOfSupply: number;
+  valueOfTax: number;
+  percentOfSupply: number;
+
+  tds: number;
+  advancePaid: number;
+  debits: number;
+  retention: number;
+  holdOther: number;
+
+  paymentRecommend: string;
+  preparedBy: string;
+  checkedBy: string;
+  approvedBy: string;
+
+  createdAt: string;
+  updatedAt: string;
+  totals: PaymentAdviceTotals;
 }
 
 /* ------------------------------------------------------------------ */

@@ -7,6 +7,7 @@ import type {
   FilterOptions,
   ListResponse,
   NextPoNumber,
+  PaymentAdvice,
   PoFilterOptions,
   PoListResponse,
   PoQuery,
@@ -303,6 +304,56 @@ export async function fetchPoStats(): Promise<PoStats> {
 /** Direct link to the printed PO. */
 export const poPdfUrl = (id: string) =>
   `${API_BASE}/api/purchase-orders/${codePath(id)}/pdf`;
+
+/* ------------------------------------------------------------------ */
+/* Payment advices                                                     */
+/* ------------------------------------------------------------------ */
+
+/**
+ * Anything left out of the payload is filled in from the order itself -
+ * supplier block, project, payment terms, order value - so the form only has
+ * to carry what a purchase order cannot know.
+ */
+export type PaymentAdviceInput = Partial<
+  Omit<PaymentAdvice, "_id" | "createdAt" | "updatedAt" | "totals">
+>;
+
+export async function addPaymentAdvice(
+  poId: string,
+  payload: PaymentAdviceInput
+): Promise<PurchaseOrder> {
+  const { data } = await api.post<{ data: PurchaseOrder }>(
+    `/purchase-orders/${codePath(poId)}/payment-advices`,
+    payload
+  );
+  return data.data;
+}
+
+export async function updatePaymentAdvice(
+  poId: string,
+  adviceId: string,
+  payload: PaymentAdviceInput
+): Promise<PurchaseOrder> {
+  const { data } = await api.put<{ data: PurchaseOrder }>(
+    `/purchase-orders/${codePath(poId)}/payment-advices/${codePath(adviceId)}`,
+    payload
+  );
+  return data.data;
+}
+
+export async function deletePaymentAdvice(
+  poId: string,
+  adviceId: string
+): Promise<PurchaseOrder> {
+  const { data } = await api.delete<{ data: PurchaseOrder }>(
+    `/purchase-orders/${codePath(poId)}/payment-advices/${codePath(adviceId)}`
+  );
+  return data.data;
+}
+
+/** Direct link to a printed payment advice. */
+export const paymentAdvicePdfUrl = (poId: string, adviceId: string) =>
+  `${API_BASE}/api/purchase-orders/${codePath(poId)}/payment-advices/${codePath(adviceId)}/pdf`;
 
 /** Direct link to the .xlsx export of the purchase register. */
 export function poExportUrl(query: PoQuery): string {
