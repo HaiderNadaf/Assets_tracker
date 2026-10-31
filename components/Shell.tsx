@@ -7,6 +7,8 @@ import clsx from "clsx";
 import {
   Boxes,
   Building2,
+  DoorOpen,
+  PackageSearch,
   ChevronLeft,
   ClipboardList,
   FilePlus2,
@@ -53,6 +55,18 @@ const NAV = [
     icon: Building2,
     match: {},
   },
+  {
+    href: "/store",
+    label: "Store",
+    icon: PackageSearch,
+    match: {},
+  },
+  {
+    href: "/gate-passes",
+    label: "Gate Passes",
+    icon: DoorOpen,
+    match: {},
+  },
 ] as const;
 
 function titleFor(pathname: string): string {
@@ -63,6 +77,12 @@ function titleFor(pathname: string): string {
   if (pathname.startsWith("/purchase-orders/")) {
     return pathname.endsWith("/edit") ? "Edit Purchase Order" : "Purchase Order";
   }
+
+  if (pathname === "/gate-passes") return "Gate Passes";
+  if (pathname.startsWith("/gate-passes/")) return "Gate Pass";
+
+  if (pathname === "/store") return "Store";
+  if (pathname.startsWith("/store/")) return "Stock Item";
 
   if (pathname === "/vendors") return "Vendors";
   if (pathname === "/vendors/new") return "Add Vendor";

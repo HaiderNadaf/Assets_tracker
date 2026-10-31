@@ -10,6 +10,7 @@ import {
   BadgeIndianRupee,
   Boxes,
   Building2,
+  DoorOpen,
   Calendar,
   ClipboardCheck,
   Download,
@@ -28,6 +29,7 @@ import {
 } from "lucide-react";
 
 import Modal from "./Modal";
+import { PASS_STATUS_STYLES } from "./GatePassTable";
 import DateField from "./DateField";
 import FilePreviewModal, { isImage, type Preview } from "./FilePreview";
 import {
@@ -59,15 +61,17 @@ import {
   deleteAsset as deleteAssetApi,
   downloadFile,
   fetchAsset,
+  fetchGatePasses,
   invoiceUrl,
   verifyAsset as verifyAssetApi,
 } from "@/lib/api";
-import type { Asset, StoredFile } from "@/lib/types";
+import type { Asset, GatePass, StoredFile } from "@/lib/types";
 
 export default function AssetDetail({ id }: { id: string }) {
   const router = useRouter();
 
   const [asset, setAsset] = useState<Asset | null>(null);
+  const [gatePasses, setGatePasses] = useState<GatePass[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -86,6 +90,15 @@ export default function AssetDetail({ id }: { id: string }) {
         if (cancelled) return;
         setAsset(data);
         setError(null);
+        // Gate passes are a side note on an asset - a failure here must not
+        // stop the asset itself from showing.
+        fetchGatePasses({ entity: data.entity, refCode: data.assetCode })
+          .then((p) => {
+            if (!cancelled) setGatePasses(p);
+          })
+          .catch(() => {
+            if (!cancelled) setGatePasses([]);
+          });
       })
       .catch((err) => {
         if (cancelled) return;
@@ -420,6 +433,49 @@ export default function AssetDetail({ id }: { id: string }) {
               </div>
             )}
           </SectionCard>
+
+          {/* Gate passes - every time this asset left the property */}
+          <SectionCard
+            title="🚪 Gate Passes"
+            icon={<DoorOpen size={16} />}
+            description={
+              gatePasses.length
+                ? `${gatePasses.length} time${gatePasses.length === 1 ? "" : "s"} through the gate`
+                : undefined
+            }
+          >
+            {!gatePasses.length ? (
+              <p className="text-sm text-zinc-500">
+                This asset has not been recorded leaving or entering on a gate pass.
+              </p>
+            ) : (
+              <div className="flex flex-col gap-2">
+                {gatePasses.map((p) => (
+                  <Link
+                    key={p._id}
+                    href={`/gate-passes/${encodeURIComponent(p._id)}`}
+                    className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-zinc-200 px-3 py-2.5 hover:border-brand-300 hover:bg-brand-50/40"
+                  >
+                    <div className="min-w-0">
+                      <p className="text-sm font-medium text-zinc-800">
+                        <span className="font-mono">{p.passNumber}</span>
+                        <span className="font-normal text-zinc-500">
+                          {" "}
+                          · {p.direction === "outward" ? "out to" : "in from"} {p.partyName}
+                        </span>
+                      </p>
+                      <p className="text-xs text-zinc-500">
+                        {shortDate(p.passDate)}
+                        {p.purpose && <> · {p.purpose}</>}
+                      </p>
+                    </div>
+                    <Badge className={PASS_STATUS_STYLES[p.status]}>{p.status}</Badge>
+                  </Link>
+                ))}
+              </div>
+            )}
+          </SectionCard>
+
 
           {/* Transfer history */}
           <SectionCard

@@ -4,6 +4,9 @@ import type {
   AssetQuery,
   ExtractedAssetData,
   ExtractedPoData,
+  GatePass,
+  GatePassQuery,
+  GatePassSummary,
   FilterOptions,
   ListResponse,
   NextPoNumber,
@@ -14,6 +17,13 @@ import type {
   PoStats,
   PurchaseOrder,
   Stats,
+  StockMovement,
+  StoreItem,
+  StoreItemDetail,
+  StoreOptions,
+  StoreQuery,
+  StoreSummary,
+  MovementKind,
   Vendor,
 } from "./types";
 
@@ -410,4 +420,166 @@ export async function updateVendor(
 
 export async function deleteVendor(id: string): Promise<void> {
   await api.delete(`/vendors/${codePath(id)}`);
+}
+
+/* ------------------------------------------------------------------ */
+/* Store                                                               */
+/* ------------------------------------------------------------------ */
+
+export async function fetchStoreItems(query: StoreQuery = {}): Promise<StoreItem[]> {
+  const { data } = await api.get<{ data: StoreItem[] }>("/store/items", {
+    params: toParams(query as Record<string, unknown>),
+  });
+  return data.data;
+}
+
+export async function fetchStoreItem(id: string): Promise<StoreItemDetail> {
+  const { data } = await api.get<{ data: StoreItemDetail }>(`/store/items/${codePath(id)}`);
+  return data.data;
+}
+
+export type StoreItemInput = Partial<
+  Omit<
+    StoreItem,
+    "_id" | "id" | "createdAt" | "updatedAt" | "stockValue" | "needsReorder" | "outOfStock"
+  >
+> & { openingStock?: number };
+
+export async function createStoreItem(payload: StoreItemInput): Promise<StoreItem> {
+  const { data } = await api.post<{ data: StoreItem }>("/store/items", payload);
+  return data.data;
+}
+
+export async function updateStoreItem(
+  id: string,
+  payload: StoreItemInput
+): Promise<StoreItem> {
+  const { data } = await api.put<{ data: StoreItem }>(`/store/items/${codePath(id)}`, payload);
+  return data.data;
+}
+
+export async function deleteStoreItem(id: string): Promise<void> {
+  await api.delete(`/store/items/${codePath(id)}`);
+}
+
+export interface MovementInput {
+  kind: MovementKind;
+  quantity: number;
+  direction?: number;
+  date?: string | null;
+  rate?: number;
+  vendor?: string;
+  poNumber?: string;
+  invoiceNumber?: string;
+  department?: string;
+  issuedTo?: string;
+  purpose?: string;
+  reason?: string;
+  notes?: string;
+  recordedBy?: string;
+}
+
+/** Records a receipt, issue or adjustment, and returns the item with its new balance. */
+export async function addStockMovement(
+  id: string,
+  payload: MovementInput
+): Promise<{ item: StoreItem; movement: StockMovement }> {
+  const { data } = await api.post<{ data: { item: StoreItem; movement: StockMovement } }>(
+    `/store/items/${codePath(id)}/movements`,
+    payload
+  );
+  return data.data;
+}
+
+export async function fetchStoreSummary(entity?: string): Promise<StoreSummary> {
+  const { data } = await api.get<{ data: StoreSummary }>("/store/meta/summary", {
+    params: toParams({ entity }),
+  });
+  return data.data;
+}
+
+export async function fetchStoreOptions(): Promise<StoreOptions> {
+  const { data } = await api.get<{ data: StoreOptions }>("/store/meta/options");
+  return data.data;
+}
+
+export async function fetchNextItemCode(entity: string): Promise<string> {
+  const { data } = await api.get<{ data: { itemCode: string } }>("/store/meta/next-code", {
+    params: toParams({ entity }),
+  });
+  return data.data.itemCode;
+}
+
+/* ------------------------------------------------------------------ */
+/* Gate passes                                                         */
+/* ------------------------------------------------------------------ */
+
+export async function fetchGatePasses(query: GatePassQuery = {}): Promise<GatePass[]> {
+  const { data } = await api.get<{ data: GatePass[] }>("/gate-passes", {
+    params: toParams(query as Record<string, unknown>),
+  });
+  return data.data;
+}
+
+export async function fetchGatePass(id: string): Promise<GatePass> {
+  const { data } = await api.get<{ data: GatePass }>(`/gate-passes/${codePath(id)}`);
+  return data.data;
+}
+
+export type GatePassInput = Partial<
+  Omit<
+    GatePass,
+    | "_id" | "id" | "createdAt" | "updatedAt" | "pendingQuantity" | "fullyReturned"
+    | "overdue" | "status" | "itemCount" | "totalQuantity" | "events" | "history"
+  >
+>;
+
+export async function createGatePass(payload: GatePassInput): Promise<GatePass> {
+  const { data } = await api.post<{ data: GatePass }>("/gate-passes", payload);
+  return data.data;
+}
+
+export async function updateGatePass(id: string, payload: GatePassInput): Promise<GatePass> {
+  const { data } = await api.put<{ data: GatePass }>(`/gate-passes/${codePath(id)}`, payload);
+  return data.data;
+}
+
+export async function deleteGatePass(id: string): Promise<void> {
+  await api.delete(`/gate-passes/${codePath(id)}`);
+}
+
+/** Records what has come back against an outward pass; partial returns allowed. */
+export async function recordGatePassReturn(
+  id: string,
+  payload: {
+    returns: { _id: string; quantity: number }[];
+    returnedOn?: string | null;
+    closedByPassNumber?: string;
+    receivedBy?: string;
+    notes?: string;
+  }
+): Promise<GatePass> {
+  const { data } = await api.post<{ data: GatePass }>(
+    `/gate-passes/${codePath(id)}/return`,
+    payload
+  );
+  return data.data;
+}
+
+export async function fetchGatePassSummary(entity?: string): Promise<GatePassSummary> {
+  const { data } = await api.get<{ data: GatePassSummary }>("/gate-passes/meta/summary", {
+    params: toParams({ entity }),
+  });
+  return data.data;
+}
+
+export async function fetchNextPassNumber(
+  entity: string,
+  direction: string
+): Promise<string> {
+  const { data } = await api.get<{ data: { passNumber: string } }>(
+    "/gate-passes/meta/next-number",
+    { params: toParams({ entity, direction }) }
+  );
+  return data.data.passNumber;
 }

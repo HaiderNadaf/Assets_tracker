@@ -481,3 +481,188 @@ export interface ExtractedAssetData {
   warrantyExpiry: string;
   notes: string;
 }
+
+/* ------------------------------------------------------------------ */
+/* Store                                                               */
+/* ------------------------------------------------------------------ */
+
+export const MOVEMENT_KINDS = ["receipt", "issue", "adjustment"] as const;
+export type MovementKind = (typeof MOVEMENT_KINDS)[number];
+
+/** One line in the store's stock register. */
+export interface StoreItem {
+  _id: string;
+  id: string;
+  entity: Entity | string;
+  itemCode: string;
+  name: string;
+  category: string;
+  unit: string;
+  location: string;
+  hsnCode: string;
+  currentStock: number;
+  reorderLevel: number;
+  rate: number;
+  preferredVendor: string;
+  notes: string;
+  active: boolean;
+  createdAt: string;
+  updatedAt: string;
+  /** Derived on the server. */
+  stockValue: number;
+  needsReorder: boolean;
+  outOfStock: boolean;
+}
+
+/** One thing that happened to the stock of one item. */
+export interface StockMovement {
+  _id: string;
+  id: string;
+  entity: string;
+  itemCode: string;
+  itemName: string;
+  unit: string;
+  kind: MovementKind;
+  quantity: number;
+  balanceAfter: number;
+  date: string | null;
+  vendor: string;
+  poNumber: string;
+  invoiceNumber: string;
+  rate: number;
+  department: string;
+  issuedTo: string;
+  purpose: string;
+  reason: string;
+  direction: number;
+  notes: string;
+  recordedBy: string;
+  createdAt: string;
+  /** Signed: positive into the store, negative out of it. */
+  change: number;
+  amount: number;
+}
+
+export type StoreItemDetail = StoreItem & { movements: StockMovement[] };
+
+export interface StoreSummary {
+  itemCount: number;
+  stockValue: number;
+  lowStockCount: number;
+  outOfStockCount: number;
+  lowStock: StoreItem[];
+}
+
+export interface StoreOptions {
+  categories: string[];
+  locations: string[];
+  units: string[];
+  vendors: string[];
+}
+
+export interface StoreQuery {
+  entity?: string;
+  search?: string;
+  category?: string;
+  location?: string;
+  lowStock?: string;
+  active?: string;
+}
+
+/* ------------------------------------------------------------------ */
+/* Gate passes                                                         */
+/* ------------------------------------------------------------------ */
+
+export const GATE_PASS_DIRECTIONS = ["outward", "inward"] as const;
+export type GatePassDirection = (typeof GATE_PASS_DIRECTIONS)[number];
+
+export const GATE_PASS_SOURCES = ["asset", "store", "other"] as const;
+export type GatePassSource = (typeof GATE_PASS_SOURCES)[number];
+
+export interface GatePassItem {
+  _id: string;
+  source: GatePassSource;
+  /** Asset FA code or store item code; empty when the source is "other". */
+  refCode: string;
+  name: string;
+  quantity: number;
+  unit: string;
+  returnedQuantity: number;
+  remarks: string;
+}
+
+export const GATE_PASS_EVENT_KINDS = ["issued", "returned", "closed", "edited"] as const;
+export type GatePassEventKind = (typeof GATE_PASS_EVENT_KINDS)[number];
+
+/** One line in a pass's trail: when it went out, when part of it came back. */
+export interface GatePassEvent {
+  _id: string;
+  kind: GatePassEventKind;
+  at: string | null;
+  note: string;
+  by: string;
+  lines: { refCode: string; name: string; quantity: number; unit: string }[];
+}
+
+/** The record of something crossing the property line. */
+export interface GatePass {
+  _id: string;
+  id: string;
+  entity: Entity | string;
+  passNumber: string;
+  direction: GatePassDirection;
+  passDate: string | null;
+  purpose: string;
+
+  partyName: string;
+  partyAddress: string;
+  contactPerson: string;
+  phone: string;
+
+  vehicleNumber: string;
+  driverName: string;
+
+  returnable: boolean;
+  expectedReturnDate: string | null;
+  returnedOn: string | null;
+  closedByPassNumber: string;
+
+  items: GatePassItem[];
+  events: GatePassEvent[];
+
+  issuedBy: string;
+  approvedBy: string;
+  securityCheckedBy: string;
+  notes: string;
+
+  createdAt: string;
+  updatedAt: string;
+
+  /** Derived on the server. */
+  /** The trail to show, oldest first; rebuilt from dates for older passes. */
+  history: GatePassEvent[];
+  pendingQuantity: number;
+  fullyReturned: boolean;
+  overdue: boolean;
+  status: "Open" | "Partly returned" | "Returned" | "Overdue" | "Closed";
+  itemCount: number;
+  totalQuantity: number;
+}
+
+export interface GatePassSummary {
+  total: number;
+  outward: number;
+  inward: number;
+  stillOutCount: number;
+  overdueCount: number;
+  stillOut: GatePass[];
+}
+
+export interface GatePassQuery {
+  entity?: string;
+  search?: string;
+  direction?: string;
+  /** "pending" for anything still out, "overdue" for past its return date. */
+  status?: string;
+  refCode?: string;
+}

@@ -73,6 +73,7 @@ type ColumnKey =
   | "department"
   | "location"
   | "warranty"
+  | "services"
   | "verified"
   | "status";
 
@@ -105,6 +106,7 @@ const COLUMNS: Column[] = [
   { key: "department", label: "Department", sortKey: "department", defaultOn: true },
   { key: "location", label: "Location", sortKey: "location", defaultOn: false },
   { key: "warranty", label: "Warranty", defaultOn: false },
+  { key: "services", label: "Services", align: "center", defaultOn: false },
   { key: "verified", label: "Verified", align: "center", defaultOn: true },
   { key: "status", label: "Status", sortKey: "status", align: "center", defaultOn: true },
 ];
@@ -969,6 +971,20 @@ function Cell({
 
     case "location":
       return <span className="text-zinc-600">{asset.location || "—"}</span>;
+
+    case "services": {
+      // How many times this asset has been serviced, and what that has cost.
+      const records = asset.serviceRecords ?? [];
+      if (!records.length) return <span className="text-zinc-300">—</span>;
+      const spent = records.reduce((sum, r) => sum + (r.serviceCost ?? 0), 0);
+      return (
+        <span title={`${records.length} service(s), ${money(spent)} spent`}>
+          <Badge className="bg-zinc-100 text-zinc-700 ring-zinc-200">
+            {records.length}x
+          </Badge>
+        </span>
+      );
+    }
 
     case "warranty":
       return (

@@ -185,3 +185,72 @@ export const PO_CATEGORIES = [
   "Transportation Charges",
   "Installation Charges",
 ];
+
+/* ------------------------------------------------------------------ */
+/* Store                                                               */
+/* ------------------------------------------------------------------ */
+
+/** Departments that draw stock from the store. Free text underneath. */
+export const STORE_DEPARTMENTS = [
+  "Kitchen",
+  "F&B Service",
+  "Housekeeping",
+  "Front Office",
+  "Maintenance",
+  "Laundry",
+  "Spa",
+  "Gardening",
+  "Administration",
+];
+
+/** Where stock is kept. Free text underneath. */
+export const STORE_LOCATIONS = [
+  "Main Store",
+  "Kitchen Store",
+  "Housekeeping Store",
+  "Bar Store",
+  "Maintenance Store",
+];
+
+/** Starter categories for a resort store. Free text underneath. */
+export const STORE_CATEGORIES = [
+  "Provisions / Dry Goods",
+  "Vegetables & Fruit",
+  "Dairy",
+  "Meat & Seafood",
+  "Beverages",
+  "Bar Stock",
+  "Housekeeping Supplies",
+  "Guest Amenities",
+  "Linen",
+  "Crockery & Cutlery",
+  "Cleaning Chemicals",
+  "Maintenance Spares",
+  "Stationery",
+  "Garden & Landscaping",
+];
+
+/** Units a store issues in. */
+export const STORE_UNITS = [
+  "KG", "GM", "LTR", "ML", "NOS", "PKT", "BOX", "BTL", "CAN", "DOZ", "PAIR", "ROLL", "SET", "BAG",
+];
+
+/** Why stock moved outside the normal receive/issue flow. */
+export const ADJUSTMENT_REASONS = [
+  "Damage",
+  "Wastage",
+  "Expiry",
+  "Physical count correction",
+  "Return to vendor",
+];
+
+/** Why something crosses the gate. Free text underneath. */
+export const GATE_PASS_PURPOSES = [
+  "For service / repair",
+  "Return to vendor",
+  "Transfer to another site",
+  "Scrap / sale",
+  "Delivery",
+  "Returned after service",
+  "Other",
+];
