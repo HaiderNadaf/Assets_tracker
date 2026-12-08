@@ -576,11 +576,16 @@ export default function PurchaseOrderTable() {
                     </td>
 
                     <td className="whitespace-nowrap px-3 py-2.5 text-right text-zinc-700">
-                      {po.gstPercent ? (
+                      {po.totals?.gstAmount ? (
                         <>
-                          {money(po.totals?.gstAmount)}
+                          {money(po.totals.gstAmount)}
                           <span className="ml-1 text-xs text-zinc-400">
-                            {po.gstPercent}%
+                            {po.totals.taxBreakdown?.length
+                              ? po.totals.taxBreakdown
+                                  .filter((s) => s.rate !== 0)
+                                  .map((s) => `${s.rate}%`)
+                                  .join(", ")
+                              : `${po.gstPercent}%`}
                           </span>
                         </>
                       ) : (

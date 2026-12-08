@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { Fragment, useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import toast from "react-hot-toast";
@@ -232,12 +232,25 @@ export default function PurchaseOrderDetail({ id }: { id: string }) {
   }
 
   const t = order.totals;
-  const gstLabel =
-    order.gstMode === "CGST+SGST"
-      ? `CGST + SGST @ ${order.gstPercent}%`
-      : order.gstMode === "IGST"
-        ? `IGST @ ${order.gstPercent}%`
-        : `GST @ ${order.gstPercent}%`;
+  // An older server sends no breakdown; treat its single rate as the only one.
+  const slabs = t.taxBreakdown?.length
+    ? t.taxBreakdown
+    : [
+        {
+          rate: order.gstPercent,
+          taxableAmount: t.taxableAmount,
+          gstAmount: t.gstAmount,
+          cgstAmount: t.cgstAmount,
+          sgstAmount: t.sgstAmount,
+          igstAmount: t.igstAmount,
+        },
+      ];
+  // A 0% rate needs no tax line unless every line is exempt.
+  const taxedSlabs = slabs.filter((s) => s.rate !== 0);
+  const shownSlabs = taxedSlabs.length ? taxedSlabs : slabs.slice(0, 1);
+  const taxName =
+    order.gstMode === "CGST+SGST" ? "CGST + SGST" : order.gstMode === "IGST" ? "IGST" : "GST";
+  const gstLabel = `${taxName} @ ${slabs.map((s) => `${s.rate}%`).join(", ")}`;
 
   return (
     <div className="mx-auto flex max-w-6xl flex-col gap-4">
@@ -408,6 +421,9 @@ export default function PurchaseOrderDetail({ id }: { id: string }) {
                   Unit
                 </th>
                 <th className="px-3 py-2 text-right text-xs font-semibold text-zinc-600">
+                  {taxName}
+                </th>
+                <th className="px-3 py-2 text-right text-xs font-semibold text-zinc-600">
                   Total Amount
                 </th>
               </tr>
@@ -450,6 +466,31 @@ export default function PurchaseOrderDetail({ id }: { id: string }) {
                     <td className="px-3 py-2 text-center text-zinc-600">
                       {heading ? "" : item.unit}
                     </td>
+                    <td className="px-3 py-2 text-right text-xs text-zinc-600">
+                      {heading ? (
+                        ""
+                      ) : !item.gstPercent ? (
+                        <span className="text-zinc-400">No GST</span>
+                      ) : order.gstMode === "CGST+SGST" ? (
+                        <>
+                          <p>
+                            {item.gstPercent / 2}% + {item.gstPercent / 2}%
+                          </p>
+                          {item.gstAmount !== undefined && (
+                            <p className="text-zinc-400">
+                              {money(item.cgstAmount)} + {money(item.sgstAmount)}
+                            </p>
+                          )}
+                        </>
+                      ) : (
+                        <>
+                          <p>{item.gstPercent}%</p>
+                          {item.gstAmount !== undefined && (
+                            <p className="text-zinc-400">{money(item.gstAmount)}</p>
+                          )}
+                        </>
+                      )}
+                    </td>
                     <td className="px-3 py-2 text-right font-medium text-zinc-800">
                       {heading ? "" : money(item.amount)}
                     </td>
@@ -467,13 +508,19 @@ export default function PurchaseOrderDetail({ id }: { id: string }) {
               <TotalRow label="Less discount" value={`- ${money(t.discount)}`} />
             )}
             <TotalRow label="Total amount" value={money(t.taxableAmount)} />
-            {order.gstMode === "CGST+SGST" ? (
-              <>
-                <TotalRow label={`CGST @ ${order.gstPercent / 2}%`} value={money(t.cgstAmount)} />
-                <TotalRow label={`SGST @ ${order.gstPercent / 2}%`} value={money(t.sgstAmount)} />
-              </>
-            ) : (
-              <TotalRow label={gstLabel} value={money(t.gstAmount)} />
+            {shownSlabs.map((s) =>
+              order.gstMode === "CGST+SGST" ? (
+                <Fragment key={s.rate}>
+                  <TotalRow label={`CGST @ ${s.rate / 2}%`} value={money(s.cgstAmount)} />
+                  <TotalRow label={`SGST @ ${s.rate / 2}%`} value={money(s.sgstAmount)} />
+                </Fragment>
+              ) : (
+                <TotalRow
+                  key={s.rate}
+                  label={`${taxName} @ ${s.rate}%`}
+                  value={money(order.gstMode === "IGST" ? s.igstAmount : s.gstAmount)}
+                />
+              )
             )}
             <div className="mt-2 flex items-center justify-between border-t border-zinc-300 pt-2">
               <dt className="font-semibold text-zinc-800">Sub total in rupees</dt>

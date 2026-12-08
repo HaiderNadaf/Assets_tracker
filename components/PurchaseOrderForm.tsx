@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { Fragment, useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import toast from "react-hot-toast";
 import {
@@ -89,6 +89,51 @@ interface ItemRow {
   quantity: string;
   unit: string;
   price: string;
+  /** This line's own GST rate; "0" for an exempt item. */
+  gstPercent: string;
+}
+
+const round2 = (n: number) => Math.round(n * 100) / 100;
+
+interface LineTax {
+  taxable: number;
+  gst: number;
+  cgst: number;
+  sgst: number;
+  igst: number;
+}
+
+/**
+ * Each line's tax, the same way the server works it out: the discount is shared
+ * across priced lines by amount, then tax is rounded per line, and under
+ * CGST+SGST each half is rounded on its own.
+ */
+function computeLineTaxes(rows: ItemRow[], discountInput: string, mode: GstMode): LineTax[] {
+  const amounts = rows.map((r) =>
+    r.kind === "heading" ? 0 : round2((Number(r.quantity) || 0) * (Number(r.price) || 0))
+  );
+  const subTotal = round2(amounts.reduce((s, a) => s + a, 0));
+  const discount = round2(Math.min(Math.max(0, Number(discountInput) || 0), subTotal));
+  const lastPriced = amounts.reduce((last, a, i) => (a !== 0 ? i : last), -1);
+  let left = discount;
+
+  return rows.map((row, i) => {
+    const amount = amounts[i] ?? 0;
+    if (row.kind === "heading" || amount === 0) {
+      return { taxable: 0, gst: 0, cgst: 0, sgst: 0, igst: 0 };
+    }
+    const share = i === lastPriced ? left : round2(subTotal ? (discount * amount) / subTotal : 0);
+    left = round2(left - share);
+    const taxable = round2(amount - share);
+    const rate = Number(row.gstPercent) || 0;
+
+    if (mode === "IGST") {
+      const igst = round2((taxable * rate) / 100);
+      return { taxable, gst: igst, cgst: 0, sgst: 0, igst };
+    }
+    const half = round2((taxable * rate) / 200);
+    return { taxable, gst: round2(half * 2), cgst: half, sgst: half, igst: 0 };
+  });
 }
 
 interface FormState {
@@ -119,7 +164,7 @@ interface FormState {
 let rowSeq = 0;
 const nextKey = () => `po-row-${(rowSeq += 1)}`;
 
-function emptyRow(kind: PoItemKind = "item"): ItemRow {
+function emptyRow(kind: PoItemKind = "item", gstPercent = "18"): ItemRow {
   return {
     key: nextKey(),
     kind,
@@ -129,6 +174,7 @@ function emptyRow(kind: PoItemKind = "item"): ItemRow {
     quantity: kind === "heading" ? "" : "1",
     unit: kind === "heading" ? "" : "NOS",
     price: "",
+    gstPercent,
   };
 }
 
@@ -158,7 +204,7 @@ function initialState(po?: PurchaseOrder): FormState {
     purchasingGroup: po?.purchasingGroup ?? "",
     discount: po?.discount ? String(po.discount) : "",
     gstPercent: po?.gstPercent !== undefined ? String(po.gstPercent) : "18",
-    gstMode: po?.gstMode ?? "GST",
+    gstMode: po?.gstMode ?? "CGST+SGST",
     status: po?.status ?? "Draft",
     expectedDate: dateInput(po?.expectedDate),
     department: po?.department ?? "",
@@ -169,7 +215,8 @@ function initialState(po?: PurchaseOrder): FormState {
 }
 
 function initialRows(po?: PurchaseOrder): ItemRow[] {
-  if (!po?.items?.length) return [emptyRow()];
+  const orderRate = po?.gstPercent !== undefined ? String(po.gstPercent) : "18";
+  if (!po?.items?.length) return [emptyRow("item", orderRate)];
   return po.items.map((item) => ({
     key: nextKey(),
     kind: item.kind,
@@ -179,6 +226,8 @@ function initialRows(po?: PurchaseOrder): ItemRow[] {
     quantity: item.quantity ? String(item.quantity) : "",
     unit: item.unit ?? "",
     price: item.price ? String(item.price) : "",
+    // Orders saved before rates were per line come back with the order's rate.
+    gstPercent: item.gstPercent !== undefined ? String(item.gstPercent) : orderRate,
   }));
 }
 
@@ -299,6 +348,7 @@ export default function PurchaseOrderForm({
             quantity: item.quantity ? String(item.quantity) : "1",
             unit: item.unit || "NOS",
             price: item.price ? String(item.price) : "",
+            gstPercent: form.gstPercent || "0",
           }))
         );
       }
@@ -506,7 +556,20 @@ export default function PurchaseOrderForm({
 
   /* -------- Row operations -------- */
 
-  const addRow = (kind: PoItemKind) => setRows((list) => [...list, emptyRow(kind)]);
+  const addRow = (kind: PoItemKind) =>
+    setRows((list) => [...list, emptyRow(kind, form.gstPercent || "0")]);
+
+  /**
+   * Changes the default rate, and moves every line still on the old default with
+   * it. Lines given their own rate (a 0% item, say) keep it.
+   */
+  const setDefaultRate = (value: string) => {
+    const previous = form.gstPercent;
+    setRows((list) =>
+      list.map((r) => (r.gstPercent === previous ? { ...r, gstPercent: value } : r))
+    );
+    set("gstPercent", value);
+  };
 
   const removeRow = (key: string) =>
     setRows((list) => (list.length === 1 ? list : list.filter((r) => r.key !== key)));
@@ -524,25 +587,64 @@ export default function PurchaseOrderForm({
 
   /* -------- Live totals, mirroring the server -------- */
 
-  const round2 = (n: number) => Math.round(n * 100) / 100;
+  const lineTaxes = useMemo(
+    () => computeLineTaxes(rows, form.discount, form.gstMode),
+    [rows, form.discount, form.gstMode]
+  );
 
   const totals = useMemo(() => {
     const subTotal = round2(
       rows
         .filter((r) => r.kind !== "heading")
-        .reduce((sum, r) => sum + (Number(r.quantity) || 0) * (Number(r.price) || 0), 0)
+        .reduce((sum, r) => sum + round2((Number(r.quantity) || 0) * (Number(r.price) || 0)), 0)
     );
     const discount = round2(Math.min(Math.max(0, Number(form.discount) || 0), subTotal));
     const taxable = round2(subTotal - discount);
-    const gstAmount = round2((taxable * (Number(form.gstPercent) || 0)) / 100);
+
+    // The tax summed per rate, lowest first, as the totals ladder prints it.
+    const slabMap = new Map<number, { rate: number; gst: number; cgst: number; sgst: number; igst: number }>();
+    rows.forEach((r, i) => {
+      if (r.kind === "heading") return;
+      const rate = Number(r.gstPercent) || 0;
+      const line = lineTaxes[i]!;
+      const slab = slabMap.get(rate) ?? { rate, gst: 0, cgst: 0, sgst: 0, igst: 0 };
+      slab.gst = round2(slab.gst + line.gst);
+      slab.cgst = round2(slab.cgst + line.cgst);
+      slab.sgst = round2(slab.sgst + line.sgst);
+      slab.igst = round2(slab.igst + line.igst);
+      slabMap.set(rate, slab);
+    });
+    const slabs = [...slabMap.values()].sort((a, b) => a.rate - b.rate);
+
+    // One rate across every line: tax on the order total, as the server does.
+    if (slabs.length === 1) {
+      const rate = slabs[0]!.rate;
+      const whole = round2((taxable * rate) / 100);
+      const half = round2(whole / 2);
+      const igst = form.gstMode === "IGST";
+      slabs[0] = {
+        rate,
+        gst: whole,
+        cgst: igst ? 0 : half,
+        sgst: igst ? 0 : round2(whole - half),
+        igst: igst ? whole : 0,
+      };
+    }
+    const gstAmount = round2(slabs.reduce((s, x) => s + x.gst, 0));
+
     return {
       subTotal,
       discount,
       taxable,
       gstAmount,
+      slabs,
       grandTotal: round2(taxable + gstAmount),
     };
-  }, [rows, form.discount, form.gstPercent]);
+  }, [rows, lineTaxes, form.discount, form.gstMode]);
+
+  // A 0% rate needs no tax line unless every line is exempt.
+  const taxedSlabs = totals.slabs.filter((s) => s.rate !== 0);
+  const shownSlabs = taxedSlabs.length ? taxedSlabs : totals.slabs.slice(0, 1);
 
   // The S.No each row will print with, so what you see while typing is what the
   // PDF produces.
@@ -606,6 +708,8 @@ export default function PurchaseOrderForm({
     if (!pricedRows.length) next.items = "Add at least one priced line";
     if (Number(form.gstPercent) < 0 || Number(form.gstPercent) > 100)
       next.gstPercent = "GST must be between 0 and 100";
+    if (pricedRows.some((r) => Number(r.gstPercent) < 0 || Number(r.gstPercent) > 100))
+      next.items = "Each item's GST % must be between 0 and 100";
     if (Number(form.discount) < 0) next.discount = "Discount cannot be negative";
     if (form.supplier.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.supplier.email))
       next.supplierEmail = "Enter a valid email";
@@ -680,6 +784,7 @@ export default function PurchaseOrderForm({
             quantity: Number(r.quantity) || 0,
             unit: r.unit.trim(),
             price: Number(r.price) || 0,
+            gstPercent: Number(r.gstPercent) || 0,
           }))
       )
     );
@@ -1235,6 +1340,8 @@ export default function PurchaseOrderForm({
           {rows.map((row, index) => {
             const heading = row.kind === "heading";
             const amount = (Number(row.quantity) || 0) * (Number(row.price) || 0);
+            const tax = lineTaxes[index];
+            const rate = Number(row.gstPercent) || 0;
 
             return (
               <div
@@ -1268,6 +1375,15 @@ export default function PurchaseOrderForm({
                   {!heading && (
                     <span className="text-xs font-semibold text-zinc-700">
                       {money(amount)}
+                    </span>
+                  )}
+                  {!heading && tax && (
+                    <span className="text-[11px] text-zinc-500">
+                      {rate === 0
+                        ? "No GST"
+                        : form.gstMode === "IGST"
+                          ? `IGST ${rate}% ${money(tax.igst)}`
+                          : `CGST ${rate / 2}% ${money(tax.cgst)} · SGST ${rate / 2}% ${money(tax.sgst)}`}
                     </span>
                   )}
 
@@ -1322,7 +1438,7 @@ export default function PurchaseOrderForm({
                         placeholder="2RMT SS Kitchen Wood including filter"
                       />
                     </Field>
-                    <Field label="Description" className="col-span-2 lg:col-span-3">
+                    <Field label="Description" className="col-span-2 lg:col-span-2">
                       <Input
                         value={row.description}
                         onChange={(e) =>
@@ -1366,6 +1482,16 @@ export default function PurchaseOrderForm({
                         value={row.hsnCode}
                         invalid={!!rowErrors[row.key]}
                         onChange={(e) => updateRow(row.key, { hsnCode: e.target.value })}
+                      />
+                    </Field>
+                    <Field label="GST %" className="lg:col-span-1">
+                      <Input
+                        type="number"
+                        min={0}
+                        max={100}
+                        step="any"
+                        value={row.gstPercent}
+                        onChange={(e) => updateRow(row.key, { gstPercent: e.target.value })}
                       />
                     </Field>
                   </div>
@@ -1421,7 +1547,11 @@ export default function PurchaseOrderForm({
                 placeholder="0"
               />
             </Field>
-            <Field label="GST %" error={errors.gstPercent}>
+            <Field
+              label="Default GST %"
+              error={errors.gstPercent}
+              hint="New items start at this rate. Set each item's own rate in its GST % box."
+            >
               <Input
                 type="number"
                 min={0}
@@ -1429,7 +1559,7 @@ export default function PurchaseOrderForm({
                 step="any"
                 value={form.gstPercent}
                 invalid={!!errors.gstPercent}
-                onChange={(e) => set("gstPercent", e.target.value)}
+                onChange={(e) => setDefaultRate(e.target.value)}
               />
             </Field>
             <Field label="Tax line" hint="How the tax prints on the PDF">
@@ -1459,16 +1589,20 @@ export default function PurchaseOrderForm({
                 <Row label="Less discount" value={`- ${money(totals.discount)}`} />
               )}
               <Row label="Total amount" value={money(totals.taxable)} />
-              <Row
-                label={
-                  form.gstMode === "CGST+SGST"
-                    ? `CGST + SGST @ ${form.gstPercent || 0}%`
-                    : form.gstMode === "IGST"
-                      ? `IGST @ ${form.gstPercent || 0}%`
-                      : `GST @ ${form.gstPercent || 0}%`
-                }
-                value={money(totals.gstAmount)}
-              />
+              {shownSlabs.map((s) =>
+                form.gstMode === "CGST+SGST" ? (
+                  <Fragment key={s.rate}>
+                    <Row label={`CGST @ ${s.rate / 2}%`} value={money(s.cgst)} />
+                    <Row label={`SGST @ ${s.rate / 2}%`} value={money(s.sgst)} />
+                  </Fragment>
+                ) : (
+                  <Row
+                    key={s.rate}
+                    label={`${form.gstMode === "IGST" ? "IGST" : "GST"} @ ${s.rate}%`}
+                    value={money(form.gstMode === "IGST" ? s.igst : s.gst)}
+                  />
+                )
+              )}
               <div className="mt-1 flex items-center justify-between border-t border-zinc-300 pt-2">
                 <dt className="text-sm font-semibold text-zinc-800">Sub total</dt>
                 <dd className="text-base font-bold text-brand-700">

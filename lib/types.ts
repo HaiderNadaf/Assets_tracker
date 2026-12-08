@@ -217,9 +217,27 @@ export interface PoItem {
   quantity: number;
   unit: string;
   price: number;
+  /** This line's own GST rate, e.g. 5, 18, or 0 for an exempt item. */
+  gstPercent: number;
   /** Server-derived: the printed S.No, and quantity x price. */
   label?: string;
   amount?: number;
+  /** Server-derived: this line's tax, after its share of the discount. */
+  taxableAmount?: number;
+  gstAmount?: number;
+  cgstAmount?: number;
+  sgstAmount?: number;
+  igstAmount?: number;
+}
+
+/** Everything charged at one GST rate. */
+export interface TaxSlab {
+  rate: number;
+  taxableAmount: number;
+  gstAmount: number;
+  cgstAmount: number;
+  sgstAmount: number;
+  igstAmount: number;
 }
 
 export interface PoTotals {
@@ -232,6 +250,8 @@ export interface PoTotals {
   igstAmount: number;
   grandTotal: number;
   itemCount: number;
+  /** The tax summed per rate, lowest first. Absent from an older server. */
+  taxBreakdown?: TaxSlab[];
 }
 
 export interface PurchaseOrder {
