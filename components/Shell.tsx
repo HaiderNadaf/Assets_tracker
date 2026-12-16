@@ -8,6 +8,7 @@ import {
   Boxes,
   Building2,
   DoorOpen,
+  PackageCheck,
   PackageSearch,
   ChevronLeft,
   ClipboardList,
@@ -52,6 +53,12 @@ const NAV = [
     match: {},
   },
   {
+    href: "/grns",
+    label: "GRN",
+    icon: PackageCheck,
+    match: {},
+  },
+  {
     href: "/vendors",
     label: "Vendors",
     icon: Building2,
@@ -90,6 +97,12 @@ function titleFor(pathname: string): string {
   if (pathname === "/purchase-orders/new") return "Create Purchase Order";
   if (pathname.startsWith("/purchase-orders/")) {
     return pathname.endsWith("/edit") ? "Edit Purchase Order" : "Purchase Order";
+  }
+
+  if (pathname === "/grns") return "Goods Receipt Notes";
+  if (pathname === "/grns/new") return "Create GRN";
+  if (pathname.startsWith("/grns/")) {
+    return pathname.endsWith("/edit") ? "Edit GRN" : "Goods Receipt Note";
   }
 
   if (pathname === "/gate-passes") return "Gate Passes";

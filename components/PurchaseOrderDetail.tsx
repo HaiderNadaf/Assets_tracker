@@ -25,6 +25,7 @@ import {
 import Modal from "./Modal";
 import FilePreviewModal, { type Preview } from "./FilePreview";
 import PaymentAdviceForm from "./PaymentAdviceForm";
+import PoGrnSection from "./PoGrnSection";
 import { Badge, Button, Card, EmptyState, SectionCard, Select, Spinner } from "./ui";
 import { ENTITY_STYLES, PO_STATUS_STYLES, fileSize, money, shortDate } from "@/lib/format";
 import {
@@ -529,6 +530,9 @@ export default function PurchaseOrderDetail({ id }: { id: string }) {
           </dl>
         </div>
       </SectionCard>
+
+      {/* ---------------- Goods receipts ---------------- */}
+      <PoGrnSection poId={order._id} cancelled={order.status === "Cancelled"} />
 
       {/* ---------------- Terms + attachments ---------------- */}
       {(order.terms.length > 0 || order.notes || order.attachments.length > 0) && (

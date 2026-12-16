@@ -1,6 +1,11 @@
 import axios, { AxiosError } from "axios";
 import type {
   Asset,
+  Grn,
+  GrnQuery,
+  GrnSummary,
+  OpenPo,
+  PoReceipts,
   Indent,
   IndentQuery,
   IndentSummary,
@@ -659,4 +664,73 @@ export const indentPdfUrl = (id: string) => `${API_BASE}/api/indents/${codePath(
 export function indentExportUrl(query: IndentQuery): string {
   const qs = new URLSearchParams(toParams(query as Record<string, unknown>)).toString();
   return `${API_BASE}/api/indents/export${qs ? `?${qs}` : ""}`;
+}
+
+/* ------------------------------------------------------------------ */
+/* Goods receipt notes (GRN)                                           */
+/* ------------------------------------------------------------------ */
+
+export async function fetchGrns(query: GrnQuery): Promise<{ data: Grn[]; summary: GrnSummary }> {
+  const { data } = await api.get<{ data: Grn[]; summary: GrnSummary }>("/grns", {
+    params: toParams(query as Record<string, unknown>),
+  });
+  return data;
+}
+
+export async function fetchGrn(id: string): Promise<Grn> {
+  const { data } = await api.get<{ data: Grn }>(`/grns/${codePath(id)}`);
+  return data.data;
+}
+
+/** Returns the saved GRN and the server's message (which names the PO's new status). */
+export async function createGrn(form: FormData): Promise<{ grn: Grn; message: string }> {
+  const { data } = await api.post<{ data: Grn; message: string }>("/grns", form);
+  return { grn: data.data, message: data.message };
+}
+
+export async function updateGrn(id: string, form: FormData): Promise<{ grn: Grn; message: string }> {
+  const { data } = await api.put<{ data: Grn; message: string }>(`/grns/${codePath(id)}`, form);
+  return { grn: data.data, message: data.message };
+}
+
+export async function deleteGrn(id: string): Promise<string> {
+  const { data } = await api.delete<{ message: string }>(`/grns/${codePath(id)}`);
+  return data.message;
+}
+
+/** Adds files (e.g. the signed GRN) without touching the quantities. */
+export async function addGrnAttachments(id: string, files: File[]): Promise<Grn> {
+  const fd = new FormData();
+  files.forEach((f) => fd.append("attachment", f));
+  const { data } = await api.post<{ data: Grn }>(`/grns/${codePath(id)}/attachments`, fd);
+  return data.data;
+}
+
+/** Purchase orders with something still to receive - the "Create GRN" picker. */
+export async function fetchOpenPos(): Promise<OpenPo[]> {
+  const { data } = await api.get<{ data: OpenPo[] }>("/grns/meta/open-pos");
+  return data.data;
+}
+
+/** One PO's lines with ordered / accepted / pending, and its GRNs. */
+export async function fetchPoReceipts(poId: string, excludeGrnId?: string): Promise<PoReceipts> {
+  const { data } = await api.get<{ data: PoReceipts }>(`/grns/meta/po/${codePath(poId)}`, {
+    params: toParams({ exclude: excludeGrnId }),
+  });
+  return data.data;
+}
+
+/** A preview - the real number is assigned on save. */
+export async function fetchNextGrnNumber(entity: string, date?: string): Promise<string> {
+  const { data } = await api.get<{ data: { grnNumber: string } }>("/grns/meta/next-number", {
+    params: toParams({ entity, date }),
+  });
+  return data.data.grnNumber;
+}
+
+export const grnPdfUrl = (id: string) => `${API_BASE}/api/grns/${codePath(id)}/pdf`;
+
+export function grnExportUrl(query: GrnQuery): string {
+  const qs = new URLSearchParams(toParams(query as Record<string, unknown>)).toString();
+  return `${API_BASE}/api/grns/export${qs ? `?${qs}` : ""}`;
 }

@@ -87,6 +87,12 @@ interface PartyState {
 /** One grid row as the form holds it — numbers stay strings while being typed. */
 interface ItemRow {
   key: string;
+  /**
+   * The saved line's own id, sent back on save so it survives edits. Goods
+   * receipts (GRNs) point at PO lines by this id, so a line that kept getting
+   * a fresh one would lose everything already received against it.
+   */
+  itemId?: string;
   kind: PoItemKind;
   name: string;
   description: string;
@@ -224,6 +230,7 @@ function initialRows(po?: PurchaseOrder): ItemRow[] {
   if (!po?.items?.length) return [emptyRow("item", orderRate)];
   return po.items.map((item) => ({
     key: nextKey(),
+    itemId: item._id,
     kind: item.kind,
     name: item.name ?? "",
     description: item.description ?? "",
@@ -820,6 +827,7 @@ export default function PurchaseOrderForm({
         rows
           .filter((r) => r.name.trim() || r.description.trim())
           .map((r) => ({
+            _id: r.itemId,
             kind: r.kind,
             name: r.name.trim(),
             description: r.description.trim(),
