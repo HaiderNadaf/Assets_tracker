@@ -167,6 +167,12 @@ export const VENDOR_CATEGORIES = [
   "General",
 ];
 
+/**
+ * Purchasing groups always offered on the PO form, alongside every group
+ * already used on a saved order. Anything else goes in under "Others".
+ */
+export const PO_PURCHASING_GROUPS = ["GCC Consumables"];
+
 /** Common hospital purchase heads, offered as suggestions on the line rows. */
 export const PO_CATEGORIES = [
   "Medical Equipment",
