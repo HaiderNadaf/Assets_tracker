@@ -686,3 +686,71 @@ export interface GatePassQuery {
   status?: string;
   refCode?: string;
 }
+
+/* ------------------------------------------------------------------ */
+/* Indents                                                             */
+/* ------------------------------------------------------------------ */
+
+export const INDENT_STATUSES = ["Draft", "Approved", "Purchased", "Cancelled"] as const;
+export type IndentStatus = (typeof INDENT_STATUSES)[number];
+
+/** One row on an indent. */
+export interface IndentItem {
+  name: string;
+  quantity: number;
+  unitPrice: number;
+  /** quantity x unitPrice, worked out by the API. */
+  amount: number;
+}
+
+/** One indent: everyday items raised by a department, priced and bought. */
+export interface Indent {
+  _id: string;
+  id: string;
+  /** "001/2026-27" - per company, assigned when the indent is first saved. */
+  indentNumber: string;
+  entity: string;
+  date: string | null;
+  status: IndentStatus;
+  department: string;
+  requestedBy: string;
+  items: IndentItem[];
+  /** Sum of the item amounts, worked out by the API. */
+  amount: number;
+  notes: string;
+  photo: StoredFile | null;
+  /** Signed copy, bills, quotations. */
+  attachments: StoredFile[];
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface IndentSummary {
+  count: number;
+  totalAmount: number;
+  byStatus: Record<string, number>;
+}
+
+export interface IndentQuery {
+  entity?: string;
+  status?: string;
+  department?: string;
+  search?: string;
+  /** yyyy-MM-dd, inclusive. */
+  from?: string;
+  to?: string;
+}
+
+export interface IndentOptions {
+  departments: string[];
+  requesters: string[];
+  items: string[];
+}
+
+export interface ExtractedIndentData {
+  items: { name: string; quantity: number; unitPrice: number }[];
+  date: string;
+  vendor: string;
+  billNumber: string;
+  notes: string;
+}

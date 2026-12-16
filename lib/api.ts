@@ -1,6 +1,11 @@
 import axios, { AxiosError } from "axios";
 import type {
   Asset,
+  Indent,
+  IndentQuery,
+  IndentSummary,
+  IndentOptions,
+  ExtractedIndentData,
   AssetQuery,
   ExtractedAssetData,
   ExtractedPoData,
@@ -582,4 +587,76 @@ export async function fetchNextPassNumber(
     { params: toParams({ entity, direction }) }
   );
   return data.data.passNumber;
+}
+
+/* ------------------------------------------------------------------ */
+/* Indents                                                             */
+/* ------------------------------------------------------------------ */
+
+export async function fetchIndents(
+  query: IndentQuery
+): Promise<{ data: Indent[]; summary: IndentSummary }> {
+  const { data } = await api.get<{ data: Indent[]; summary: IndentSummary }>("/indents", {
+    params: toParams(query as Record<string, unknown>),
+  });
+  return data;
+}
+
+export async function fetchIndent(id: string): Promise<Indent> {
+  const { data } = await api.get<{ data: Indent }>(`/indents/${codePath(id)}`);
+  return data.data;
+}
+
+export async function createIndent(form: FormData): Promise<Indent> {
+  const { data } = await api.post<{ data: Indent }>("/indents", form);
+  return data.data;
+}
+
+export async function updateIndent(id: string, form: FormData): Promise<Indent> {
+  const { data } = await api.put<{ data: Indent }>(`/indents/${codePath(id)}`, form);
+  return data.data;
+}
+
+export async function setIndentStatus(id: string, status: string): Promise<Indent> {
+  const { data } = await api.patch<{ data: Indent }>(`/indents/${codePath(id)}/status`, {
+    status,
+  });
+  return data.data;
+}
+
+export async function deleteIndent(id: string): Promise<void> {
+  await api.delete(`/indents/${codePath(id)}`);
+}
+
+/** Suggestions for the form and the department filter. */
+export async function fetchIndentOptions(): Promise<IndentOptions> {
+  const { data } = await api.get<{ data: IndentOptions }>("/indents/meta/options");
+  return data.data;
+}
+
+/** A preview - the real number is assigned on save. */
+export async function fetchNextIndentNumber(entity: string, date?: string): Promise<string> {
+  const { data } = await api.get<{ data: { indentNumber: string } }>(
+    "/indents/meta/next-number",
+    { params: toParams({ entity, date }) }
+  );
+  return data.data.indentNumber;
+}
+
+/** Reads a bill/quotation (PDF or photo) and returns suggestions. Saves nothing. */
+export async function extractIndentFromDocument(file: File): Promise<ExtractedIndentData> {
+  const fd = new FormData();
+  fd.append("pdf", file);
+  const { data } = await api.post<{ data: ExtractedIndentData }>("/indents/meta/extract", fd, {
+    timeout: 120000,
+  });
+  return data.data;
+}
+
+export const indentPdfUrl = (id: string) => `${API_BASE}/api/indents/${codePath(id)}/pdf`;
+
+/** The .xlsx export of the filtered indent register. */
+export function indentExportUrl(query: IndentQuery): string {
+  const qs = new URLSearchParams(toParams(query as Record<string, unknown>)).toString();
+  return `${API_BASE}/api/indents/export${qs ? `?${qs}` : ""}`;
 }
