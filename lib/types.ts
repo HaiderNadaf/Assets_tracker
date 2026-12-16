@@ -767,3 +767,120 @@ export interface ExtractedIndentData {
   billNumber: string;
   notes: string;
 }
+
+/* ------------------------------------------------------------------ */
+/* Goods receipt notes (GRN)                                           */
+/* ------------------------------------------------------------------ */
+
+/** One PO line on a GRN: what arrived, and how much was accepted. */
+export interface GrnItem {
+  poItemId: string;
+  /** The PO line's printed S.No. */
+  label: string;
+  name: string;
+  description: string;
+  hsnCode: string;
+  unit: string;
+  orderedQty: number;
+  price: number;
+  receivedQty: number;
+  rejectedQty: number;
+  acceptedQty: number;
+  acceptedValue: number;
+  remarks: string;
+}
+
+export interface GrnTotals {
+  lineCount: number;
+  receivedQty: number;
+  rejectedQty: number;
+  acceptedQty: number;
+  acceptedValue: number;
+}
+
+export interface Grn {
+  _id: string;
+  id: string;
+  /** "001/2026-27" - per company, assigned when the GRN is saved. */
+  grnNumber: string;
+  entity: string;
+  /** The PO's id, for links: "GCC~049/2025-26". */
+  poId: string;
+  poNumber: string;
+  poDate: string | null;
+  /** Date the goods arrived. */
+  date: string | null;
+  supplierName: string;
+  supplierGst: string;
+  vendorCode: string;
+  invoiceNumber: string;
+  invoiceDate: string | null;
+  challanNumber: string;
+  vehicleNumber: string;
+  receivedBy: string;
+  inspectedBy: string;
+  items: GrnItem[];
+  notes: string;
+  attachments: StoredFile[];
+  totals: GrnTotals;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface GrnSummary {
+  count: number;
+  acceptedValue: number;
+}
+
+export interface GrnQuery {
+  entity?: string;
+  search?: string;
+  /** A PO id, to list only that order's GRNs. */
+  po?: string;
+  /** yyyy-MM-dd, inclusive. */
+  from?: string;
+  to?: string;
+}
+
+/** A PO that still has something left to receive. */
+export interface OpenPo {
+  id: string;
+  poNumber: string;
+  entity: string;
+  poDate: string | null;
+  status: string;
+  supplierName: string;
+  grandTotal: number;
+  lineCount: number;
+  pendingLines: number;
+}
+
+/** One PO line with what has come in so far across its GRNs. */
+export interface PoReceiptLine {
+  poItemId: string;
+  label: string;
+  name: string;
+  description: string;
+  hsnCode: string;
+  unit: string;
+  orderedQty: number;
+  price: number;
+  acceptedQty: number;
+  rejectedQty: number;
+  pendingQty: number;
+}
+
+export interface PoReceipts {
+  po: {
+    id: string;
+    poNumber: string;
+    entity: string;
+    poDate: string | null;
+    status: string;
+    supplierName: string;
+    supplierGst: string;
+    vendorCode: string;
+  };
+  lines: PoReceiptLine[];
+  grns: Grn[];
+}
