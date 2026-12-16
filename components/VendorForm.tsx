@@ -120,6 +120,7 @@ export default function VendorForm({ vendor }: { vendor?: Vendor }) {
     // field existed can still be edited without being forced to categorise
     // itself first.
     if (!isEdit && !form.category) next.category = "Pick a category";
+    if (!isEdit && !vendorCode.trim()) next.vendorCode = "Enter a vendor code";
     if (form.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email))
       next.email = "Enter a valid email";
     setErrors(next);
@@ -197,11 +198,14 @@ export default function VendorForm({ vendor }: { vendor?: Vendor }) {
 
           <Field
             label="Vendor code"
-            hint={isEdit ? "Your own code for them, if any" : undefined}
+            required={!isEdit}
+            error={errors.vendorCode}
+            hint={isEdit ? "Your own code for them" : undefined}
           >
             <div className="flex items-center gap-2">
               <Input
                 value={vendorCode}
+                invalid={!!errors.vendorCode}
                 onChange={(e) => {
                   // Typing takes over: the suggestion stops filling the field.
                   setManualCode(true);

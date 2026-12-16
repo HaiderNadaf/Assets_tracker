@@ -767,6 +767,7 @@ export default function PurchaseOrderForm({
     // still be opened and re-saved without being forced to backfill data that
     // didn't used to be asked for.
     if (!isEdit) {
+      if (!vendorCode.trim()) next.vendorCode = "Enter a vendor code";
       if (!form.supplier.contactPerson.trim())
         next.supplierContact = "Enter a contact person";
       if (!form.supplier.phone.trim()) next.supplierPhone = "Enter a phone number";
@@ -1237,11 +1238,14 @@ export default function PurchaseOrderForm({
 
           <Field
             label="Vendor code"
-            hint={matchedVendor ? "Their code in your vendor master, if any" : undefined}
+            required={!isEdit}
+            error={errors.vendorCode}
+            hint={matchedVendor ? "Their code in your vendor master" : undefined}
           >
             <div className="flex items-center gap-2">
               <Input
                 value={vendorCode}
+                invalid={!!errors.vendorCode}
                 onChange={(e) => {
                   setManualVendorCode(true);
                   set("vendorCode", e.target.value);
