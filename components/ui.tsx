@@ -4,6 +4,7 @@ import clsx from "clsx";
 import type {
   ButtonHTMLAttributes,
   InputHTMLAttributes,
+  KeyboardEvent,
   ReactNode,
   SelectHTMLAttributes,
   TextareaHTMLAttributes,
@@ -103,6 +104,20 @@ export function Field({
     </div>
   );
 }
+
+/**
+ * Spread onto a number <Input> so it does not change by itself: the mouse wheel
+ * scrolling over a focused box, or the up/down arrow keys, would otherwise step
+ * the value - easy to do by accident on a long form, and hard to notice. The
+ * wheel blurs the box instead (so the page still scrolls), and the arrows are
+ * ignored. Typing is unaffected.
+ */
+export const noStep = {
+  onWheel: (e: { currentTarget: HTMLInputElement }) => e.currentTarget.blur(),
+  onKeyDown: (e: KeyboardEvent<HTMLInputElement>) => {
+    if (e.key === "ArrowUp" || e.key === "ArrowDown") e.preventDefault();
+  },
+};
 
 export function Input({
   className,

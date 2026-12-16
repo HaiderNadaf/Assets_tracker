@@ -31,6 +31,7 @@ import {
   Button,
   Field,
   Input,
+  noStep,
   SectionCard,
   Select,
   Spinner,
@@ -42,9 +43,13 @@ import {
   DEFAULT_PO_TERMS,
   DEPARTMENTS,
   PO_CATEGORIES,
+  PO_PURCHASING_GROUPS,
   PO_UNITS,
   VENDOR_CATEGORIES,
 } from "@/lib/constants";
+
+/** Select value for "Others" - not a real group name, never saved. */
+const OTHER_GROUP = "__other__";
 import { dateInput, money } from "@/lib/format";
 import {
   apiError,
@@ -319,8 +324,18 @@ export default function PurchaseOrderForm({
     try {
       const data = await extractPoFromPdf(file);
 
+      // GST exactly as the document states it. A rate the document does not
+      // show stays at the form's own default rather than being guessed.
+      const docMode = (GST_MODES as readonly string[]).includes(data.gstMode)
+        ? (data.gstMode as GstMode)
+        : null;
+      const docRate = data.gstPercent !== null ? String(data.gstPercent) : null;
+
       setForm((f) => ({
         ...f,
+        gstMode: docMode ?? f.gstMode,
+        gstPercent: docRate ?? f.gstPercent,
+        discount: data.discount > 0 ? String(data.discount) : f.discount,
         poDate: data.poDate || f.poDate,
         supplier: {
           name: data.supplier.name || f.supplier.name,
@@ -348,16 +363,28 @@ export default function PurchaseOrderForm({
             quantity: item.quantity ? String(item.quantity) : "1",
             unit: item.unit || "NOS",
             price: item.price ? String(item.price) : "",
-            gstPercent: form.gstPercent || "0",
+            gstPercent:
+              item.gstPercent !== null
+                ? String(item.gstPercent)
+                : (docRate ?? (form.gstPercent || "0")),
           }))
         );
       }
 
+      const lineRates = Array.from(
+        new Set(data.items.map((i) => i.gstPercent).filter((r): r is number => r !== null))
+      );
+      const rates = lineRates.length ? lineRates : docRate !== null ? [Number(docRate)] : [];
+      const gstNote = rates.length
+        ? `GST ${rates.map((r) => `${r}%`).join(", ")}${docMode ? ` (${docMode})` : ""}`
+        : docMode
+          ? `${docMode}, but no rate shown - check the GST %`
+          : "no GST found on the document - check the GST %";
       toast.success(
         `Imported from PDF${
-          data.items.length ? ` - ${data.items.length} item${data.items.length === 1 ? "" : "s"} found` : ""
-        }. Review everything before saving.`,
-        { id: toastId, duration: 5000 }
+          data.items.length ? ` - ${data.items.length} item${data.items.length === 1 ? "" : "s"}` : ""
+        }, ${gstNote}. Review everything before saving.`,
+        { id: toastId, duration: 6000 }
       );
     } catch (err) {
       toast.error(apiError(err, "Could not read that PDF"), { id: toastId });
@@ -685,9 +712,24 @@ export default function PurchaseOrderForm({
     [options]
   );
   const purchasingGroupOptions = useMemo(
-    () => Array.from(new Set(options?.purchasingGroups ?? [])).sort(),
+    () =>
+      Array.from(
+        new Set(
+          [...PO_PURCHASING_GROUPS, ...(options?.purchasingGroups ?? [])]
+            .map((g) => g.trim())
+            .filter(Boolean)
+        )
+      ).sort((a, b) => a.localeCompare(b)),
     [options]
   );
+  // True once "Others" is picked, so the typed-name box shows even while empty.
+  const [purchasingGroupOther, setPurchasingGroupOther] = useState(false);
+  // Worked out on render: a saved group that is not in the list shows as
+  // "Others" with its name in the box.
+  const isOtherGroup =
+    purchasingGroupOther ||
+    (form.purchasingGroup.trim() !== "" &&
+      !purchasingGroupOptions.includes(form.purchasingGroup.trim()));
   const unitOptions = useMemo(
     () => Array.from(new Set([...PO_UNITS, ...(options?.units ?? [])])),
     [options]
@@ -1043,17 +1085,35 @@ export default function PurchaseOrderForm({
           </Field>
 
           <Field label="Purchasing group">
-            <Input
-              list="po-purchasing-groups"
-              value={form.purchasingGroup}
-              onChange={(e) => set("purchasingGroup", e.target.value)}
-              placeholder="ENP / PROJECTS"
-            />
-            <datalist id="po-purchasing-groups">
+            <Select
+              value={isOtherGroup ? OTHER_GROUP : form.purchasingGroup.trim()}
+              onChange={(e) => {
+                const v = e.target.value;
+                if (v === OTHER_GROUP) {
+                  setPurchasingGroupOther(true);
+                  set("purchasingGroup", "");
+                } else {
+                  setPurchasingGroupOther(false);
+                  set("purchasingGroup", v);
+                }
+              }}
+            >
+              <option value="">Select purchasing group…</option>
               {purchasingGroupOptions.map((p) => (
-                <option key={p} value={p} />
+                <option key={p} value={p}>
+                  {p}
+                </option>
               ))}
-            </datalist>
+              <option value={OTHER_GROUP}>Others</option>
+            </Select>
+            {isOtherGroup && (
+              <Input
+                value={form.purchasingGroup}
+                onChange={(e) => set("purchasingGroup", e.target.value)}
+                placeholder="Type the purchasing group"
+                autoFocus={purchasingGroupOther}
+              />
+            )}
           </Field>
         </div>
       </SectionCard>
@@ -1450,6 +1510,7 @@ export default function PurchaseOrderForm({
                     <Field label="Qty" className="lg:col-span-1">
                       <Input
                         type="number"
+                        {...noStep}
                         min={0}
                         step="any"
                         value={row.quantity}
@@ -1466,6 +1527,7 @@ export default function PurchaseOrderForm({
                     <Field label="Price" className="lg:col-span-2">
                       <Input
                         type="number"
+                        {...noStep}
                         min={0}
                         step="any"
                         value={row.price}
@@ -1487,6 +1549,7 @@ export default function PurchaseOrderForm({
                     <Field label="GST %" className="lg:col-span-1">
                       <Input
                         type="number"
+                        {...noStep}
                         min={0}
                         max={100}
                         step="any"
@@ -1539,6 +1602,7 @@ export default function PurchaseOrderForm({
             <Field label="Less discount" error={errors.discount} hint="In rupees">
               <Input
                 type="number"
+                {...noStep}
                 min={0}
                 step="any"
                 value={form.discount}
@@ -1554,6 +1618,7 @@ export default function PurchaseOrderForm({
             >
               <Input
                 type="number"
+                {...noStep}
                 min={0}
                 max={100}
                 step="any"

@@ -4,7 +4,7 @@ import { useMemo, useState } from "react";
 import { ChevronDown } from "lucide-react";
 
 import DateField from "./DateField";
-import { Button, Field, Input, Spinner, Textarea } from "./ui";
+import { Button, Field, Input, noStep, Spinner, Textarea } from "./ui";
 import { PAYMENT_ADVICE_SIGNATORIES } from "@/lib/constants";
 import { money } from "@/lib/format";
 import { dateInput } from "@/lib/format";
@@ -231,6 +231,7 @@ export default function PaymentAdviceForm({
         </span>
         <Input
           type="number"
+          {...noStep}
           step="any"
           value={form[key]}
           onChange={(e) => set(key, e.target.value)}
@@ -396,6 +397,7 @@ export default function PaymentAdviceForm({
           <Field label="% of supply">
             <Input
               type="number"
+              {...noStep}
               step="any"
               value={form.percentOfSupply}
               onChange={(e) => set("percentOfSupply", e.target.value)}

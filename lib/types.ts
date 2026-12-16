@@ -458,7 +458,10 @@ export interface ExtractedPoItem {
   hsnCode: string;
   quantity: number;
   unit: string;
+  /** Unit rate before GST. */
   price: number;
+  /** This line's combined GST rate, or null when the document does not show one. */
+  gstPercent: number | null;
 }
 
 /** What "Import from PDF" pulls out of a vendor quotation/invoice/old PO. */
@@ -477,6 +480,12 @@ export interface ExtractedPoData {
   currency: string;
   paymentTerms: string;
   items: ExtractedPoItem[];
+  /** "GST" | "CGST+SGST" | "IGST", or "" when the document shows no tax. */
+  gstMode: string;
+  /** The main combined GST rate, or null when the document shows none. */
+  gstPercent: number | null;
+  /** Total discount in rupees, 0 if none. */
+  discount: number;
   notes: string;
 }
 
