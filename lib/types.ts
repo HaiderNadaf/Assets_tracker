@@ -714,6 +714,8 @@ export interface Indent {
   status: IndentStatus;
   department: string;
   requestedBy: string;
+  /** Who signs off the indent. */
+  approvedBy: string;
   items: IndentItem[];
   /** Sum of the item amounts, worked out by the API. */
   amount: number;
@@ -744,6 +746,8 @@ export interface IndentQuery {
 export interface IndentOptions {
   departments: string[];
   requesters: string[];
+  /** Names used as approvers before (always includes "Bharath"). */
+  approvers: string[];
   items: string[];
 }
 

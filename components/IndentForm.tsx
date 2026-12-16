@@ -28,6 +28,8 @@ import {
 } from "@/lib/types";
 
 const MAX_ATTACHMENTS = 10;
+/** Pre-filled as the approver on every new indent - can be removed or changed. */
+const DEFAULT_APPROVER = "Bharath";
 /** Select value for "Others" - not a real department name, never saved. */
 const OTHERS = "__other__";
 const grid = "grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3";
@@ -99,6 +101,8 @@ export default function IndentForm({
   const [status, setStatus] = useState<IndentStatus>(indent?.status ?? "Draft");
   const [department, setDepartment] = useState(indent?.department ?? "");
   const [requestedBy, setRequestedBy] = useState(indent?.requestedBy ?? "");
+  // A new indent starts with the usual approver; an edited one shows its own.
+  const [approvedBy, setApprovedBy] = useState(indent ? indent.approvedBy : DEFAULT_APPROVER);
   const [rows, setRows] = useState<ItemRow[]>(() =>
     indent?.items.length
       ? indent.items.map((i) => ({
@@ -271,6 +275,7 @@ export default function IndentForm({
     fd.append("status", status);
     fd.append("department", department.trim());
     fd.append("requestedBy", requestedBy.trim());
+    fd.append("approvedBy", approvedBy.trim());
     fd.append(
       "items",
       JSON.stringify(
@@ -436,6 +441,20 @@ export default function IndentForm({
             <datalist id="indent-requesters">
               {(options?.requesters ?? []).map((r) => (
                 <option key={r} value={r} />
+              ))}
+            </datalist>
+          </Field>
+
+          <Field label="Approved by">
+            <Input
+              value={approvedBy}
+              onChange={(e) => setApprovedBy(e.target.value)}
+              list="indent-approvers"
+              placeholder="Name of the approver"
+            />
+            <datalist id="indent-approvers">
+              {(options?.approvers ?? [DEFAULT_APPROVER]).map((n) => (
+                <option key={n} value={n} />
               ))}
             </datalist>
           </Field>

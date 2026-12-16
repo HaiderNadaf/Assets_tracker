@@ -134,6 +134,7 @@ export default function IndentDetail({ id }: { id: string }) {
     fd.append("status", indent.status);
     fd.append("department", indent.department);
     fd.append("requestedBy", indent.requestedBy);
+    fd.append("approvedBy", indent.approvedBy);
     fd.append(
       "items",
       JSON.stringify(
@@ -280,6 +281,7 @@ export default function IndentDetail({ id }: { id: string }) {
               <Row label="Date" value={shortDate(indent.date)} />
               <Row label="Department" value={indent.department || "—"} />
               <Row label="Requested by" value={indent.requestedBy || "—"} />
+              <Row label="Approved by" value={indent.approvedBy || "—"} />
               <Row label="Created" value={dateTime(indent.createdAt)} />
               <Row label="Last updated" value={dateTime(indent.updatedAt)} />
             </dl>
