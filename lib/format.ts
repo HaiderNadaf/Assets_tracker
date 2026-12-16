@@ -114,3 +114,18 @@ export const PO_STATUS_STYLES: Record<string, string> = {
   Received: "bg-brand-100 text-brand-800 ring-brand-200",
   Cancelled: "bg-rose-100 text-rose-800 ring-rose-200",
 };
+
+/** Indent states, on the same palette family as purchase orders. */
+export const INDENT_STATUS_STYLES: Record<string, string> = {
+  Draft: "bg-zinc-100 text-zinc-700 ring-zinc-200",
+  Approved: "bg-indigo-100 text-indigo-800 ring-indigo-200",
+  Purchased: "bg-brand-100 text-brand-800 ring-brand-200",
+  Cancelled: "bg-rose-100 text-rose-800 ring-rose-200",
+};
+
+/** A one-line name for an indent: its first item, and how many more there are. */
+export function indentTitle(indent: { items: { name: string }[] }): string {
+  const [first, ...rest] = indent.items;
+  if (!first) return "—";
+  return rest.length ? `${first.name} + ${rest.length} more` : first.name;
+}

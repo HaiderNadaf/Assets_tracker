@@ -11,6 +11,7 @@ import {
   PackageSearch,
   ChevronLeft,
   ClipboardList,
+  ClipboardPlus,
   FilePlus2,
   LayoutDashboard,
   Landmark,
@@ -18,6 +19,7 @@ import {
   PlusCircle,
   Boxes as BoxesIcon,
   ShieldCheck,
+  ShoppingCart,
   UserRound,
   Wrench,
 } from "lucide-react";
@@ -62,6 +64,18 @@ const NAV = [
     match: {},
   },
   {
+    href: "/indents",
+    label: "Indent",
+    icon: ShoppingCart,
+    match: {},
+  },
+  {
+    href: "/indents/new",
+    label: "Create Indent",
+    icon: ClipboardPlus,
+    match: {},
+  },
+  {
     href: "/gate-passes",
     label: "Gate Passes",
     icon: DoorOpen,
@@ -83,6 +97,12 @@ function titleFor(pathname: string): string {
 
   if (pathname === "/store") return "Store";
   if (pathname.startsWith("/store/")) return "Stock Item";
+
+  if (pathname === "/indents") return "Indent";
+  if (pathname === "/indents/new") return "Create Indent";
+  if (pathname.startsWith("/indents/")) {
+    return pathname.endsWith("/edit") ? "Edit Indent" : "Indent Details";
+  }
 
   if (pathname === "/vendors") return "Vendors";
   if (pathname === "/vendors/new") return "Add Vendor";
