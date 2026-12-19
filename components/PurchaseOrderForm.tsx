@@ -303,6 +303,8 @@ export default function PurchaseOrderForm({
 }) {
   const router = useRouter();
   const isEdit = !!order;
+  // A new order always rounds to the rupee; an existing one keeps how it was created.
+  const roundTotal = order ? !!order.roundTotal : true;
 
   const [form, setForm] = useState<FormState>(() => initialState(order));
   const [rows, setRows] = useState<ItemRow[]>(() => initialRows(order));
@@ -666,15 +668,20 @@ export default function PurchaseOrderForm({
     }
     const gstAmount = round2(slabs.reduce((s, x) => s + x.gst, 0));
 
+    const exact = round2(taxable + gstAmount);
+    // Half a rupee rounds up: 115.4 -> 115, 115.5 -> 116.
+    const grandTotal = roundTotal ? Math.round(exact) : exact;
+
     return {
       subTotal,
       discount,
       taxable,
       gstAmount,
       slabs,
-      grandTotal: round2(taxable + gstAmount),
+      roundOff: round2(grandTotal - exact),
+      grandTotal,
     };
-  }, [rows, lineTaxes, form.discount, form.gstMode]);
+  }, [rows, lineTaxes, form.discount, form.gstMode, roundTotal]);
 
   // A 0% rate needs no tax line unless every line is exempt.
   const taxedSlabs = totals.slabs.filter((s) => s.rate !== 0);
@@ -1679,6 +1686,12 @@ export default function PurchaseOrderForm({
                     value={money(form.gstMode === "IGST" ? s.igst : s.gst)}
                   />
                 )
+              )}
+              {totals.roundOff !== 0 && (
+                <Row
+                  label="Round off"
+                  value={`${totals.roundOff > 0 ? "+" : "-"} ${money(Math.abs(totals.roundOff))}`}
+                />
               )}
               <div className="mt-1 flex items-center justify-between border-t border-zinc-300 pt-2">
                 <dt className="text-sm font-semibold text-zinc-800">Sub total</dt>

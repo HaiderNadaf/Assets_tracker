@@ -523,6 +523,12 @@ export default function PurchaseOrderDetail({ id }: { id: string }) {
                 />
               )
             )}
+            {!!t.roundOff && (
+              <TotalRow
+                label="Round off"
+                value={`${t.roundOff > 0 ? "+" : "-"} ${money(Math.abs(t.roundOff))}`}
+              />
+            )}
             <div className="mt-2 flex items-center justify-between border-t border-zinc-300 pt-2">
               <dt className="font-semibold text-zinc-800">Sub total in rupees</dt>
               <dd className="text-base font-bold text-brand-700">{money(t.grandTotal)}</dd>

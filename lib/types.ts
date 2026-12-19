@@ -248,6 +248,8 @@ export interface PoTotals {
   cgstAmount: number;
   sgstAmount: number;
   igstAmount: number;
+  /** What rounding to the nearest rupee added (+) or took off (-). Absent from an older server. */
+  roundOff?: number;
   grandTotal: number;
   itemCount: number;
   /** The tax summed per rate, lowest first. Absent from an older server. */
@@ -277,6 +279,8 @@ export interface PurchaseOrder {
   discount: number;
   gstPercent: number;
   gstMode: GstMode;
+  /** True when the grand total is rounded to the nearest rupee (every order created since). */
+  roundTotal?: boolean;
 
   status: PoStatus;
   expectedDate: string | null;
